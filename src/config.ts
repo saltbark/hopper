@@ -6,11 +6,22 @@ import { parse, stringify } from 'smol-toml'
 import { readIfThere, writeAtomic } from './fsutil.ts'
 import { configPath, expandHome, tildify } from './paths.ts'
 
-// Which tool an account drives. 'claude-code' is a Claude login. 'ollama' is Claude Code too, with
-// its own config folder pointed at a model served on this machine (see local.ts): no login, no
-// limits, and only work that asks for the local model runs on it (see routing.ts).
-export const PROVIDERS = ['claude-code', 'ollama'] as const
+// Which tool an account drives. 'claude-code' is a Claude login. 'ollama' and 'splash' are Claude
+// Code too, with its own config folder pointed at a model served on this machine by that server
+// (see local.ts): no login, no limits, and only work that asks for the local model runs on it
+// (see routing.ts).
+export const LOCAL_SERVERS = ['ollama', 'splash'] as const
+export type LocalServer = (typeof LOCAL_SERVERS)[number]
+export const PROVIDERS = ['claude-code', ...LOCAL_SERVERS] as const
 export type Provider = (typeof PROVIDERS)[number]
+const isLocalServer = (p: unknown): p is LocalServer => LOCAL_SERVERS.includes(p as LocalServer)
+
+// A local server's name as people know it, and where it listens unless told otherwise.
+export const SERVER_NAMES: Record<LocalServer, string> = { ollama: 'Ollama', splash: 'Splash' }
+export const SERVER_URLS: Record<LocalServer, string> = {
+  ollama: 'http://localhost:11434',
+  splash: 'http://127.0.0.1:8000',
+}
 
 // How an account is told apart in the app. Unset, it takes the next of these that no account has
 // asked for, in account order. An account added from Hopper is given one nobody shows (addAccount),
@@ -26,11 +37,18 @@ export function accountColorName(config: Config, name: string): AccountColor | u
   const named = new Set(config.accounts.map((a) => a.color).filter(Boolean))
   const free = ACCOUNT_COLOR_NAMES.filter((c) => !named.has(c))
   const unnamed = config.accounts.filter((a) => !a.color)
-  return free[Math.max(0, unnamed.findIndex((a) => a.name === name)) % free.length]
+  return free[
+    Math.max(
+      0,
+      unnamed.findIndex((a) => a.name === name),
+    ) % free.length
+  ]
 }
 
 // A model served locally: where, which, and how much of it Claude Code may use.
 export type Local = {
+  // Which server it is: they're asked about their models differently.
+  server: LocalServer
   baseUrl: string
   // The name the server knows the model by, passed as --model.
   model: string
@@ -40,7 +58,7 @@ export type Local = {
   concurrency: number
 }
 
-export const LOCAL_DEFAULTS = { baseUrl: 'http://localhost:11434', context: 131072, concurrency: 1 }
+export const LOCAL_DEFAULTS = { context: 131072, concurrency: 1 }
 
 // What a draft or routine picks to run on a local account rather than a Claude login.
 export const LOCAL_MODEL = 'local'
@@ -167,7 +185,7 @@ home = "~/hopper"
 
 const ACCOUNTS_HEADER = `# Written by Hopper. Manage from the app (a, for Accounts), or edit by hand.
 # config_dir = "default" is the login Claude Code uses with CLAUDE_CONFIG_DIR unset.
-# provider = "ollama" is a model on this machine; only work whose model is "local" runs on it.
+# provider = "ollama" or "splash" is a model on this machine; only work whose model is "local" runs on it.
 # A route sends work under a prefix to the first of its accounts that is signed in and has room.
 
 `
@@ -342,15 +360,20 @@ export function setSetting(text: string, key: string, value: string | null): str
 
 // A local account's server and model. Its own folder, never the default login's: the folder's
 // settings are what point Claude Code at the server.
-function parseLocal(a: Record<string, unknown>, where: string, dir: string): Local {
+function parseLocal(
+  a: Record<string, unknown>,
+  where: string,
+  dir: string,
+  server: LocalServer,
+): Local {
   if (dir === 'default') throw new ConfigError(`${where} needs a config_dir of its own`)
   const model = a['model']
   if (typeof model !== 'string' || !model)
     throw new ConfigError(`${where} needs the model's name, as the server knows it`)
-  const baseUrl = a['base_url'] ?? LOCAL_DEFAULTS.baseUrl
+  const baseUrl = a['base_url'] ?? SERVER_URLS[server]
   if (typeof baseUrl !== 'string' || !/^https?:\/\//.test(baseUrl))
     throw new ConfigError(
-      `${where}: base_url is the server's address, like "${LOCAL_DEFAULTS.baseUrl}"`,
+      `${where}: base_url is the server's address, like "${SERVER_URLS[server]}"`,
     )
   const count = (key: string, fallback: number, min: number) => {
     const v = a[key] ?? fallback
@@ -359,6 +382,7 @@ function parseLocal(a: Record<string, unknown>, where: string, dir: string): Loc
     return v
   }
   return {
+    server,
     baseUrl: baseUrl.replace(/\/+$/, ''),
     model,
     context: count('context', LOCAL_DEFAULTS.context, 8192),
@@ -404,7 +428,7 @@ export function parseAccounts(
       ...(provider !== 'claude-code' ? { provider: provider as Provider } : {}),
       ...(color ? { color: color as AccountColor } : {}),
     }
-    if (provider === 'ollama') account.local = parseLocal(a, `${where}: ${name}`, dir)
+    if (isLocalServer(provider)) account.local = parseLocal(a, `${where}: ${name}`, dir, provider)
     accounts.push(account)
   }
   accounts.sort(byName)

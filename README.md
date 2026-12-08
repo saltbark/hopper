@@ -150,8 +150,8 @@ name, its config directory, then Claude's own sign-in. `e` sets the key prefixes
 one that is signed in and has room. `1` makes an account first choice. The default account (`*`)
 runs anything no prefix names.
 
-An account can also be a model on your own machine, served by Ollama and driven by Claude Code.
-Add it to `accounts.toml` by hand:
+An account can also be a model on your own machine, served by Ollama or Splash and driven by
+Claude Code. Add it to `accounts.toml` by hand:
 
 ```toml
 [[account]]
@@ -166,9 +166,14 @@ model = "tern:27b"          # as `ollama list` names it
 # concurrency = 1           # unattended runs at once
 ```
 
+For [Splash](https://github.com/incoai/splash), `provider = "splash"`, and `model` is the
+`--model` you gave `splash serve` (`unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M`, say). Its address
+defaults to `http://127.0.0.1:8000`. Splash serves one model and keeps it loaded while it runs, so
+the account is ready whenever `splash serve` is.
+
 Hopper writes the folder's Claude Code settings. Only work whose model is `local` (`m` on a
 draft, or `model = "local"` on a routine or project) runs there, and nothing else ever does. Start
-Ollama yourself; Hopper only asks it whether the model is there. `color` works on any account.
+the server yourself; Hopper only asks it whether the model is there. `color` works on any account.
 
 Each usage bar has a tick at how far through its window you are. A fill short of the tick means
 you're using less than an even pace. When there's room, a second line says when each limit resets.

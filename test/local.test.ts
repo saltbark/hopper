@@ -10,6 +10,7 @@ import { localAuth, localStatus, settingsPath, writeLocalSettings } from '../src
 import { fakeClaude } from './helpers.ts'
 
 const local: Local = {
+  server: 'ollama',
   baseUrl: 'http://localhost:11434',
   model: 'tern:27b',
   context: 131072,
@@ -79,6 +80,63 @@ describe('a local account’s status', () => {
     expect((await localStatus(local, none)).reason).toMatch(/no tern:27b/)
     const account = { name: 'lo', label: 'lo', configDir: null, local }
     expect(await localAuth(account, down)).toMatchObject({ loggedIn: false })
+  })
+})
+
+describe('a Splash account’s status', () => {
+  const splash: Local = {
+    server: 'splash',
+    baseUrl: 'http://127.0.0.1:8000',
+    model: 'pm/tern-35b:Q4',
+    context: 131072,
+    concurrency: 1,
+  }
+  const metrics = [
+    '# TYPE splash_memory_account_bytes gauge',
+    'splash_memory_account_bytes{account="fixed",measure="floor"} 0',
+    'splash_memory_account_bytes{account="fixed",measure="current"} 27000000000',
+    'splash_memory_account_bytes{account="fixed",measure="cap"} 27000000000',
+    'splash_memory_account_bytes{account="kv",measure="current"} 186000000',
+  ].join('\n')
+  const splashServer =
+    (id: string, withMetrics = true): typeof fetch =>
+    async (input) => {
+      const path = new URL(String(input)).pathname
+      if (path === '/v1/models')
+        return new Response(JSON.stringify({ data: [{ id, context_length: 1048576 }] }))
+      if (path === '/metrics' && withMetrics) return new Response(metrics)
+      return new Response('', { status: 404 })
+    }
+  it('is ready when Splash serves the model, loaded for good, with the memory it holds', async () => {
+    expect(await localStatus(splash, splashServer('pm/tern-35b:Q4'))).toEqual({
+      model: 'pm/tern-35b:Q4',
+      loaded: { context: 1048576, bytes: 27186000000, expiresAt: null },
+    })
+  })
+  it('still runs when Splash keeps its memory to itself', async () => {
+    const s = await localStatus(splash, splashServer('pm/tern-35b:Q4', false))
+    expect(s.reason).toBeUndefined()
+    expect(s.loaded?.bytes).toBe(0)
+  })
+  it('says which model Splash is serving instead, and names Splash when it is down', async () => {
+    expect((await localStatus(splash, splashServer('pm/other'))).reason).toBe(
+      'Splash is serving pm/other, not pm/tern-35b:Q4',
+    )
+    expect(await localStatus(splash, down)).toMatchObject({
+      offline: true,
+      reason: "Splash isn't running at http://127.0.0.1:8000",
+    })
+  })
+  it('points Claude Code at Splash, compacting inside the window', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'hopper-lo-'))
+    await writeLocalSettings(dir, splash)
+    const s = JSON.parse(await readFile(settingsPath(dir), 'utf8'))
+    expect(s.env).toMatchObject({
+      ANTHROPIC_BASE_URL: 'http://127.0.0.1:8000',
+      ANTHROPIC_AUTH_TOKEN: 'splash',
+      ANTHROPIC_MODEL: 'pm/tern-35b:Q4',
+      CLAUDE_CODE_AUTO_COMPACT_WINDOW: '131072',
+    })
   })
 })
 

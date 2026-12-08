@@ -283,7 +283,13 @@ describe('hopper draft new', () => {
       label: 'lo',
       configDir: '/d/lo',
       provider: 'ollama' as const,
-      local: { baseUrl: 'http://x', model: 'tern', context: 131072, concurrency: 1 },
+      local: {
+        server: 'ollama' as const,
+        baseUrl: 'http://x',
+        model: 'tern',
+        context: 131072,
+        concurrency: 1,
+      },
     }
     const config = { ...base, accounts: [bh, lo] }
     const stdin = async () => ''
@@ -348,7 +354,13 @@ describe('unattended permissions', () => {
       label: 'lo',
       configDir: '/d/lo',
       provider: 'ollama' as const,
-      local: { baseUrl: 'http://x', model: 'tern', context: 131072, concurrency: 1 },
+      local: {
+        server: 'ollama' as const,
+        baseUrl: 'http://x',
+        model: 'tern',
+        context: 131072,
+        concurrency: 1,
+      },
     }
     expect(unattendedPermissions('tern', ['/h/r'], lo).permissionMode).toBe('dontAsk')
   })

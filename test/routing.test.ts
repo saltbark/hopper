@@ -100,7 +100,13 @@ describe('a local account', () => {
     label: 'lo',
     configDir: '/d/lo',
     provider: 'ollama' as const,
-    local: { baseUrl: 'http://x', model: 'tern', context: 131072, concurrency: 1 },
+    local: {
+      server: 'ollama' as const,
+      baseUrl: 'http://x',
+      model: 'tern',
+      context: 131072,
+      concurrency: 1,
+    },
   }
   const withLocal = addAccount(config, lo)
   const st = (name: string, loggedIn: boolean, reason?: string): AccountState => ({

@@ -172,10 +172,7 @@ describe('edits', () => {
     expect(before).toEqual(['blue', 'green', 'purple'])
     const next = addAccount(c, { name: 'aa', label: 'AA', configDir: '/x/.claude-aa' })
     expect(next.accounts.map((a) => a.name)).toEqual(['aa', 'bh', 'pm', 'tn'])
-    expect(next.accounts.map((a) => accountColorName(next, a.name))).toEqual([
-      'teal',
-      ...before,
-    ])
+    expect(next.accounts.map((a) => accountColorName(next, a.name))).toEqual(['teal', ...before])
     expect(serializeAccounts(next)).toContain('name = "aa"')
     expect(parseAccounts(serializeAccounts(next), '/c/accounts.toml').accounts[0]?.color).toBe(
       'teal',
@@ -216,7 +213,7 @@ describe('providers', () => {
     expect(serializeAccounts({ ...c })).toContain('provider = "claude-code"')
     expect(() =>
       parseAccounts('[[account]]\nname = "x"\nprovider = "gemini"\n', '/a.toml'),
-    ).toThrow(/knows claude-code, ollama/)
+    ).toThrow(/knows claude-code, ollama, splash/)
   })
   it('reads a local account with its defaults, and writes it back the same', () => {
     const text = [
@@ -235,11 +232,25 @@ describe('providers', () => {
       provider: 'ollama',
       color: 'green',
       local: {
+        server: 'ollama',
         baseUrl: 'http://localhost:11434',
         model: 'tern:27b',
         context: 131072,
         concurrency: 1,
       },
+    })
+    expect(parseAccounts(serializeAccounts({ ...c }), '/a.toml')).toEqual(c)
+  })
+  it('reads a Splash account, at Splash’s own address unless told', () => {
+    const c = parseAccounts(
+      '[[account]]\nname = "sp"\nprovider = "splash"\nconfig_dir = "/d/sp"\nmodel = "pm/tern:Q4"',
+      '/a.toml',
+    )
+    expect(c.accounts[0]?.provider).toBe('splash')
+    expect(c.accounts[0]?.local).toMatchObject({
+      server: 'splash',
+      baseUrl: 'http://127.0.0.1:8000',
+      model: 'pm/tern:Q4',
     })
     expect(parseAccounts(serializeAccounts({ ...c }), '/a.toml')).toEqual(c)
   })

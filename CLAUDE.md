@@ -13,7 +13,9 @@ where they are.
 - **Never set `CLAUDE_CONFIG_DIR` for the default login.** With it set to `~/.claude`, the
   existing login reads as logged out. The default login (`config_dir = "default"`) runs with the
   variable unset; every other login gets it set to its own directory. See `src/claude.ts`.
-- **A local account is Claude Code pointed at Ollama** (`provider = "ollama"`, `src/local.ts`).
+- **A local account is Claude Code pointed at Ollama or Splash** (`provider = "ollama"` or
+  `"splash"`, `src/local.ts`; `Local.server` says which, since each is asked differently: Ollama
+  by `/api/tags` and `/api/ps`, Splash by `/v1/models` and `/metrics`).
   Hopper writes the server, model and context window into the env block of that account's own
   `settings.json`, so anything run with its config dir uses them, `claude` by hand included.
   Its "signed in" is the server answering with the model, asked every poll, never

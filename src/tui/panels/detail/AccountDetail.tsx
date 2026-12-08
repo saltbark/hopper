@@ -1,6 +1,6 @@
 import { Text } from 'ink'
 
-import { LOCAL_MODEL, type Local } from '../../../config.ts'
+import { LOCAL_MODEL, SERVER_NAMES, type Local } from '../../../config.ts'
 import { ago, resetShort } from '../../../format.ts'
 import type { AccountState } from '../../../model.ts'
 import { tildify } from '../../../paths.ts'
@@ -44,7 +44,7 @@ function LocalDetail({ account, local }: { account: AccountView; local: Local })
       {row(
         'model',
         status?.offline
-          ? `${local.model} · disconnected: start Ollama to use it`
+          ? `${local.model} · disconnected: start ${SERVER_NAMES[local.server]} to use it`
           : (status?.reason ?? `${local.model} · ready`),
         status?.offline ? T.dim : status && !status.reason ? T.text : T.waiting,
       )}
@@ -54,7 +54,12 @@ function LocalDetail({ account, local }: { account: AccountView; local: Local })
       {row(
         'memory',
         loaded
-          ? `${sizeText(loaded.bytes)} · loaded with a ${loaded.context.toLocaleString()}-token window`
+          ? [
+              loaded.bytes ? sizeText(loaded.bytes) : '',
+              `loaded with a ${loaded.context.toLocaleString()}-token window`,
+            ]
+              .filter(Boolean)
+              .join(' · ')
           : 'not loaded; the server loads it on first use',
       )}
       {loaded && loaded.context && loaded.context < local.context

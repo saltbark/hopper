@@ -77,7 +77,7 @@ export function pickAccount(
       reason: chosen
         ? none
         : local
-          ? `${none}; add one with provider = "ollama" in accounts.toml`
+          ? `${none}; add one with provider = "ollama" or "splash" in accounts.toml`
           : `${none}; make an account the default or give one the prefix (s for settings)`,
     }
   const where = local ? 'the local model' : route ? route.prefix || '*' : key
